@@ -1,0 +1,71 @@
+
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>تفعيل المدير - ALOSTORA</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#101010;color:#fff;font-family:Arial,sans-serif;padding:20px}
+.card{width:100%;max-width:420px;background:#1d1d1d;border:1px solid #b99550;border-radius:18px;padding:25px}
+h2{text-align:center;color:#d6b36a}
+p{color:#ccc;line-height:1.7;text-align:center}
+input{width:100%;padding:14px;margin:9px 0;border-radius:9px;border:1px solid #555;background:#292929;color:white;font-size:16px}
+button{width:100%;padding:14px;margin-top:14px;border:0;border-radius:9px;background:#d6b36a;color:#111;font-size:17px;font-weight:bold}
+#result{margin-top:15px;text-align:center;line-height:1.7;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<div class="card">
+<h2>تفعيل لوحة المدير</h2>
+<p>سجّل الدخول بحساب المدير، ثم أدخل مفتاح التفعيل الموجود في Vercel.</p>
+<input id="email" type="email" placeholder="البريد الإلكتروني">
+<input id="password" type="password" placeholder="كلمة مرور حساب المدير">
+<input id="secret" type="password" placeholder="مفتاح ADMIN_SETUP_SECRET">
+<button id="activate" onclick="activateAdmin()">تفعيل المدير</button>
+<div id="result"></div>
+</div>
+<script type="module">
+import { auth } from "./firebase.js";
+import { signInWithEmailAndPassword, getIdToken } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js";
+
+window.activateAdmin = async function(){
+ const button=document.getElementById("activate");
+ const result=document.getElementById("result");
+ const email=document.getElementById("email").value.trim();
+ const password=document.getElementById("password").value;
+ const secret=document.getElementById("secret").value;
+ if(!email||!password||!secret){result.textContent="اكتب البيانات الثلاثة أولاً.";return;}
+ button.disabled=true;
+ button.textContent="جاري التفعيل...";
+ result.textContent="";
+ try{
+  const credential=await signInWithEmailAndPassword(auth,email,password);
+  const token=await getIdToken(credential.user,true);
+  const response=await fetch("/api/admin-setup",{
+   method:"POST",
+   headers:{"Content-Type":"application/json","Authorization":"Bearer "+token},
+   body:JSON.stringify({secret})
+  });
+  const data=await response.json();
+  if(response.ok&&data.success){
+   result.textContent="تم تفعيل المدير بنجاح. سجّل الخروج ثم ادخل مرة أخرى.";
+  }else if(data.error==="ADMIN_ALREADY_SETUP"){
+   result.textContent="تم إعداد مدير آخر بالفعل.";
+  }else if(data.error==="INVALID_SETUP_SECRET"){
+   result.textContent="مفتاح التفعيل غير صحيح.";
+  }else if(data.error==="EMAIL_NOT_VERIFIED"){
+   result.textContent="البريد الإلكتروني غير مفعّل.";
+  }else{
+   result.textContent="فشل التفعيل: "+(data.error||response.status);
+  }
+ }catch(error){
+  result.textContent="حصل خطأ: "+(error.message||"تعذر الاتصال");
+ }
+ button.disabled=false;
+ button.textContent="تفعيل المدير";
+};
+</script>
+</body>
+</html>
